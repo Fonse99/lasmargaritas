@@ -1,0 +1,59 @@
+name: lasmargaritas-local
+
+x-app: &app
+  image: lasmargaritas:local
+  build:
+    context: .
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp:size=32m,mode=1777]
+  mem_limit: 512m
+  cpus: 1.0
+  pids_limit: 128
+
+services:
+  db:
+    # PostgreSQL 18, Alpine
+    image: postgres@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    environment:
+      POSTGRES_DB: lasmargaritas
+      POSTGRES_USER: lasmargaritas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD}
+    volumes: [postgres:/var/lib/postgresql]
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: [CMD, pg_isready, -h, "127.0.0.1", -d, lasmargaritas, -U, lasmargaritas]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: [node, scripts/database.mjs]
+    environment:
+      DATABASE_URL: &database_url postgresql://lasmargaritas:${POSTGRES_PASSWORD}@db:5432/lasmargaritas
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    <<: *app
+    environment:
+      DATABASE_URL: *database_url
+      APP_ORIGIN: http://localhost:10000
+      APP_SECRET: ${APP_SECRET:?Configura APP_SECRET}
+    ports: ["127.0.0.1:10000:10000"]
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:10000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres:

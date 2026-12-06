@@ -1,0 +1,136 @@
+name: Verify and publish Las Margaritas to GitLab Container Registry
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Optional suffix. Defaults to branch-version from package.json.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        env:
+          POSTGRES_USER: catalog
+          POSTGRES_PASSWORD: ephemeral-ci
+          POSTGRES_DB: lasmargaritas_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U catalog -d lasmargaritas_test"
+          --health-interval 5s --health-timeout 3s --health-retries 15
+    env:
+      APP_ORIGIN: http://localhost:10000
+      APP_SECRET: ephemeral-ci-secret-for-integration-tests
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ephemeral-ci-admin-password
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.22.3"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check dependency advisories
+        run: npm audit --audit-level=moderate
+      - name: Check formatting, lint and types
+        run: |
+          npm run format:check
+          npm run lint
+          npm run typecheck
+      - name: Build and test against PostgreSQL
+        env:
+          DATABASE_URL: postgresql://catalog:ephemeral-ci@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/lasmargaritas_test
+        run: |
+          npm run build
+          npm run db:setup
+          npm run db:setup
+          npm run start > /tmp/lasmargaritas-ci.log 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          for ((attempt = 1; attempt <= 30; attempt++)); do
+            if curl --silent --fail "$APP_ORIGIN/api/v1/health" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --silent --show-error --fail "$APP_ORIGIN/api/v1/health"
+          npm test
+      - name: Run SonarQube and enforce the quality gate
+        if: >-
+          github.ref == 'refs/heads/main' ||
+          (vars.SONAR_BRANCH_ANALYSIS == 'true' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+        with:
+          args: -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+
+  publish:
+    needs: verify
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    concurrency:
+      group: lasmargaritas-gitlab-publish
+      cancel-in-progress: false
+    env:
+      GITLAB_REGISTRY_IMAGE: ${{ vars.GITLAB_REGISTRY_IMAGE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve release tag
+        id: version
+        env:
+          MANUAL_TAG: ${{ inputs.release_tag }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          suffix="${MANUAL_TAG:-$GITHUB_REF_NAME-$version}"
+          [[ "$suffix" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,110}$ ]]
+          [[ "$GITLAB_REGISTRY_IMAGE" =~ ^registry\.gitlab\.com/[a-z0-9._/-]+$ ]]
+          echo "tag=catalog-$suffix" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Reject a version already published
+        env:
+          REGISTRY_USERNAME: ${{ secrets.GITLAB_REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.GITLAB_REGISTRY_PASSWORD }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: bash scripts/assert-registry-tag-absent.sh
+      - name: Sign in to GitLab Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: registry.gitlab.com
+          username: ${{ secrets.GITLAB_REGISTRY_USERNAME }}
+          password: ${{ secrets.GITLAB_REGISTRY_PASSWORD }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and publish
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.GITLAB_REGISTRY_IMAGE }}:${{ steps.version.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+          cache-from: type=gha,scope=lasmargaritas-catalog
+          cache-to: type=gha,mode=max,scope=lasmargaritas-catalog
