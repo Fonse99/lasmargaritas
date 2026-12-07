@@ -10,12 +10,6 @@ const mimeType =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 async function templateBytes() {
-  const demoTemplate = process.env.NEXT_PUBLIC_CATALOG_TEMPLATE;
-  if (demoTemplate) {
-    return Uint8Array.from(atob(demoTemplate), (character) =>
-      character.charCodeAt(0),
-    );
-  }
   const response = await fetch(`/${filename}`);
   if (!response.ok) throw new Error("Template download failed");
   return new Uint8Array(await response.arrayBuffer());

@@ -10,7 +10,7 @@ import { cursorPage, readCursor } from "@/server/cursors";
 import { database, transaction } from "@/server/db";
 import { lockOfflineCatalog } from "@/server/offline-catalog";
 import { reserveProductCode } from "@/server/product-codes";
-import { createProduct } from "@/server/products";
+import { insertProduct } from "@/server/products";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 
@@ -28,10 +28,12 @@ export async function startImport(
   client: PoolClient,
   actor: User,
   records: readonly ImportRow[],
+  fileName: string | null,
 ) {
   const { rows } = await client.query<ImportSummary>(
-    `INSERT INTO product_imports (actor_id, total) VALUES ($1,$2) RETURNING ${summaryColumns}`,
-    [actor.id, records.length],
+    `INSERT INTO product_imports (actor_id, total, file_name) VALUES ($1,$2,$3)
+     RETURNING ${summaryColumns}`,
+    [actor.id, records.length, fileName],
   );
   const job = getSummary(rows[0]);
   if (records.length) {
@@ -68,14 +70,9 @@ async function importProduct(
         actor.id,
         product.name,
       );
-      await createProduct(
-        client,
-        actor,
-        { ...product, sku },
-        { action: "IMPORT", reservationId },
-      );
+      await insertProduct(client, actor.id, { ...product, sku }, reservationId);
     } else {
-      await createProduct(client, actor, product, { action: "IMPORT" });
+      await insertProduct(client, actor.id, product);
     }
   } catch (error) {
     if (!(error instanceof AppError)) throw error;

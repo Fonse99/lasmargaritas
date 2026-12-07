@@ -4,10 +4,10 @@ set -euo pipefail
 repository="${GITLAB_REGISTRY_IMAGE#registry.gitlab.com/}"
 [[ "$GITLAB_REGISTRY_IMAGE" =~ ^registry\.gitlab\.com/[a-z0-9._/-]+$ ]]
 [[ "$RELEASE_TAG" =~ ^catalog-[a-zA-Z0-9][a-zA-Z0-9_.-]{0,110}$ ]]
-[[ -n "$REGISTRY_USERNAME" && -n "$REGISTRY_PASSWORD" ]]
+[[ -n "$GITLAB_REGISTRY_USERNAME" && -n "$GITLAB_REGISTRY_PASSWORD" ]]
 
 token="$(
-  curl --silent --show-error --fail --max-time 25 --user "$REGISTRY_USERNAME:$REGISTRY_PASSWORD" \
+  curl --silent --show-error --fail --max-time 25 --user "$GITLAB_REGISTRY_USERNAME:$GITLAB_REGISTRY_PASSWORD" \
     --get --data-urlencode "service=container_registry" \
     --data-urlencode "scope=repository:$repository:pull" \
     https://gitlab.com/jwt/auth | jq -er '(.token // .access_token) | select(type == "string" and length > 0)'

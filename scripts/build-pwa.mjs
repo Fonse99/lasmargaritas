@@ -1,14 +1,6 @@
 import { createHash } from "node:crypto";
-import {
-  copyFile,
-  mkdir,
-  readFile,
-  readdir,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 const assets = [
   "manifest.webmanifest",
@@ -25,28 +17,15 @@ const assets = [
   "plantilla-productos.xlsx",
 ];
 
-export async function buildPwa(demoOutput, demoFiles) {
-  const directory = resolve(demoOutput ?? "public");
-  const html = await readFile(
-    demoOutput ? join(directory, "index.html") : ".next/server/app/index.html",
-    "utf8",
-  );
-  if (demoOutput) {
-    await mkdir(join(directory, "brand"), { recursive: true });
-    await Promise.all(
-      assets.map((file) =>
-        copyFile(join("public", file), join(directory, file)),
-      ),
-    );
-  }
+async function buildPwa() {
+  const directory = "public";
+  const html = await readFile(".next/server/app/index.html", "utf8");
   await rm(join(directory, "pwa"), { recursive: true, force: true });
-  const staticPath = demoOutput ? directory : ".next/static";
-  const files = (demoFiles ?? (await readdir(staticPath, { recursive: true })))
+  const staticPath = ".next/static";
+  const files = (await readdir(staticPath, { recursive: true }))
     .filter((file) => /\.(?:js|css|woff2?)$/.test(file))
     .sort();
-  const urls = files.map(
-    (file) => (demoOutput ? "/" : "/_next/static/") + file,
-  );
+  const urls = files.map((file) => "/_next/static/" + file);
   const worker = await readFile(
     new URL("pwa-worker.mjs", import.meta.url),
     "utf8",
@@ -67,9 +46,4 @@ export async function buildPwa(demoOutput, demoFiles) {
   );
 }
 
-if (
-  process.argv[1] &&
-  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
-  await buildPwa();
-}
+await buildPwa();

@@ -13,6 +13,6 @@ flock -n 9 || { echo "Ya hay otro despliegue en ejecución." >&2; exit 1; }
 
 compose=(docker compose --env-file deploy/production/production.env -f compose.production.yaml)
 "${compose[@]}" config --quiet
-"${compose[@]}" pull
-"${compose[@]}" up -d --wait --wait-timeout 150
+"${compose[@]}" pull --policy always app
+"${compose[@]}" up -d --no-build --wait --wait-timeout 150
 "${compose[@]}" ps -a

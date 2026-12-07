@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { json, message } from "@/shared/client";
 import type { Api } from "@/shared/client";
 import { AppError } from "@/shared/errors";
-import { importWorkbookPath } from "@/shared/product-import";
+import {
+  importFileNameHeader,
+  importWorkbookPath,
+} from "@/shared/product-import";
 import type { ImportSummary } from "@/shared/product-import";
 import { useMutation } from "@/shared/use-mutation";
 
@@ -72,6 +75,7 @@ export function useProductImport(api: Api, userId: string, enabled: boolean) {
       const summary = await send<ImportSummary>(importWorkbookPath, {
         method: "POST",
         body: file,
+        headers: { [importFileNameHeader]: encodeURIComponent(file.name) },
       });
       remember(storageKey, summary.id);
       setResumeId(summary.id);

@@ -244,7 +244,9 @@ export async function listAudit(query: ListQuery) {
     `SELECT id::text AS id, actor_username AS actor, action, entity, entity_id AS "entityId",
        before_data AS before, after_data AS after,
        to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "occurredAt"
-     FROM audit_log WHERE $1::timestamptz IS NULL OR (occurred_at, audit_log.id) < ($1, $2::bigint)
+     FROM audit_log
+     WHERE NOT (entity = 'product' AND action = 'IMPORT')
+       AND ($1::timestamptz IS NULL OR (occurred_at, audit_log.id) < ($1, $2::bigint))
      ORDER BY occurred_at DESC, audit_log.id DESC LIMIT $3`,
     [cursor?.time ?? null, cursor?.id ?? null, query.limit + 1],
   );

@@ -1,11 +1,12 @@
 name: lasmargaritas
 
 x-app: &app
-  image: ${APP_IMAGE:?Configura APP_IMAGE con una etiqueta de release}
+  image: ${APP_IMAGE:?Configura APP_IMAGE con la referencia de GitLab}
+  pull_policy: missing
   security_opt: [no-new-privileges:true]
   cap_drop: [ALL]
   read_only: true
-  tmpfs: [/tmp:size=32m,mode=1777]
+  tmpfs: ["/tmp:size=32m,mode=1777"]
   mem_limit: 512m
   cpus: 1.0
   pids_limit: 128
@@ -14,6 +15,7 @@ services:
   db:
     # PostgreSQL 18, Alpine
     image: postgres@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    pull_policy: missing
     restart: unless-stopped
     environment:
       POSTGRES_DB: lasmargaritas
@@ -43,7 +45,7 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: *database_url
-      APP_ORIGIN: ${APP_ORIGIN:?Configura APP_ORIGIN con https y sin barra final}
+      APP_ORIGIN: ${APP_ORIGIN:?Configura APP_ORIGIN con HTTPS y sin barra final}
       APP_SECRET: ${APP_SECRET:?Configura APP_SECRET}
       TRUST_PROXY: "true"
     ports: ["127.0.0.1:${APP_PORT:-10000}:10000"]
