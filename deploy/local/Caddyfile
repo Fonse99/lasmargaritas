@@ -1,0 +1,22 @@
+{
+	admin off
+	auto_https disable_redirects
+	default_sni {$LOCAL_HTTPS_NAME}
+	skip_install_trust
+}
+
+http://127.0.0.1:10001 {
+	bind 127.0.0.1
+	reverse_proxy app:10000
+}
+
+http://{$LOCAL_HTTPS_HOST}:10000 {
+	redir https://{$LOCAL_HTTPS_NAME}:10443{uri} 308
+}
+
+https://{$LOCAL_HTTPS_NAME}:10443 {
+	tls {$LOCAL_HTTPS_TLS}
+	reverse_proxy app:10000 {
+		header_down Set-Cookie "^(catalog_session=.*)$" "$1; Secure"
+	}
+}

@@ -7,6 +7,7 @@ next-env.d.ts
 .env.*
 !.env-template
 deploy/local/*.env
+/deploy/local/tls/
 deploy/production/*.env
 coverage/
 playwright-report/
@@ -16,4 +17,5 @@ test-results/
 .deploy.lock
 
 /public/pwa/
+/public/scanner/
 /public/sw.js

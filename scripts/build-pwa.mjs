@@ -15,6 +15,7 @@ const assets = [
   "brand/logo-horizontal-color.svg",
   "brand/isotipo-color.svg",
   "plantilla-productos.xlsx",
+  "scanner/zxing_reader.wasm",
 ];
 
 async function buildPwa() {

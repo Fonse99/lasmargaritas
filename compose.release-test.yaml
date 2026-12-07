@@ -1,0 +1,16 @@
+name: lasmargaritas-release-test
+
+x-release: &release
+  image: ${APP_IMAGE:?Configura APP_IMAGE con el digest publicado}
+  pull_policy: missing
+
+services:
+  app:
+    <<: *release
+    build: !reset null
+    environment:
+      APP_ORIGIN: http://localhost:10010
+    ports: !override ["127.0.0.1:10010:10000"]
+
+  migrate:
+    <<: *release

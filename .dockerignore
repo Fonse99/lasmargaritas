@@ -24,6 +24,7 @@
 !scripts/database.mjs
 !scripts/password.mjs
 !scripts/password.d.mts
+!scripts/prepare-scanner.mjs
 !scripts/build-pwa.mjs
 !scripts/pwa-worker.mjs
 docs/manual/

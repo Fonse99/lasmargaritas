@@ -8,7 +8,7 @@ USER node
 RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 npm ci
 COPY --chown=node:node next.config.mjs tsconfig.json ./
 COPY --chown=node:node src ./src
-COPY --chown=node:node scripts/password.mjs scripts/password.d.mts scripts/build-pwa.mjs scripts/pwa-worker.mjs ./scripts/
+COPY --chown=node:node scripts/password.mjs scripts/password.d.mts scripts/prepare-scanner.mjs scripts/build-pwa.mjs scripts/pwa-worker.mjs ./scripts/
 COPY --chown=node:node public ./public
 RUN npm run build
 
