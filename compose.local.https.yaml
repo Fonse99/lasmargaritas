@@ -1,0 +1,32 @@
+services:
+  app:
+    environment:
+      APP_LAN_ORIGIN: https://${LOCAL_HTTPS_NAME:-${LOCAL_HTTPS_HOST:?Configura LOCAL_HTTPS_HOST}}:10443
+    ports: !override ["127.0.0.1:10000:10000"]
+
+  https:
+    image: caddy@sha256:6aeddd44c3078b0f9a35206472a11420648a79c184603ef95957d0a20044cb2b
+    pull_policy: missing
+    environment:
+      LOCAL_HTTPS_HOST: ${LOCAL_HTTPS_HOST:?Configura LOCAL_HTTPS_HOST}
+      LOCAL_HTTPS_NAME: ${LOCAL_HTTPS_NAME:-${LOCAL_HTTPS_HOST:?Configura LOCAL_HTTPS_HOST}}
+      LOCAL_HTTPS_TLS: ${LOCAL_HTTPS_TLS:-internal}
+    ports:
+      - "${LOCAL_HTTPS_HOST}:10000:10000"
+      - "${LOCAL_HTTPS_HOST}:10443:10443"
+    volumes:
+      - ./deploy/local/Caddyfile:/etc/caddy/Caddyfile:ro
+      - local_https:/data
+    tmpfs: ["/config"]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, "http://127.0.0.1:10001/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+    depends_on:
+      app: { condition: service_healthy }
+
+volumes:
+  local_https:

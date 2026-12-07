@@ -47,8 +47,9 @@ services:
     environment:
       DATABASE_URL: *database_url
       APP_ORIGIN: http://localhost:10000
+      APP_LAN_ORIGIN: ${APP_LAN_ORIGIN:-}
       APP_SECRET: ${APP_SECRET:?Configura APP_SECRET}
-    ports: ["127.0.0.1:10000:10000"]
+    ports: ["${APP_BIND_HOST:-127.0.0.1}:10000:10000"]
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }

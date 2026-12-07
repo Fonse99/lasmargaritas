@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -28,6 +28,7 @@ import FileUploadOutlined from "@mui/icons-material/FileUploadOutlined";
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import RemoveCircleOutlineRounded from "@mui/icons-material/RemoveCircleOutlineRounded";
 import FilterListRounded from "@mui/icons-material/FilterListRounded";
+import QrCodeScannerRounded from "@mui/icons-material/QrCodeScannerRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import {
   ProductFiltersDialog,
@@ -36,6 +37,7 @@ import {
 import { CategoryFilter } from "@/features/catalog/category-filter";
 import { useImportControls } from "@/features/catalog/product-import-provider";
 import { ProductDialog } from "@/features/catalog/product-dialog";
+import { ProductScannerDialog } from "@/features/catalog/product-scanner-dialog";
 import { price, ProductList, StockPill } from "@/features/catalog/product-list";
 import { json, message } from "@/shared/client";
 import type { Api } from "@/shared/client";
@@ -68,6 +70,9 @@ export function CatalogView({ api, user, readOnly = false }: CatalogViewProps) {
   const [categories, setCategories] = useState<readonly string[]>([]);
   const [stock, setStock] = useState<StockFilter[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannedCode, setScannedCode] = useState("");
+  const scannerSound = useRef<AudioContext | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [deleteError, setDeleteError] = useState("");
   const [notice, setNotice] = useState("");
@@ -90,6 +95,38 @@ export function CatalogView({ api, user, readOnly = false }: CatalogViewProps) {
   );
   const { send, busy } = useMutation(api);
 
+  useEffect(
+    () => () => {
+      const sound = scannerSound.current;
+      if (sound) void sound.close().catch(() => {});
+    },
+    [],
+  );
+
+  function openScanner() {
+    try {
+      const sound = (scannerSound.current ??= new AudioContext());
+      void sound.resume().catch(() => {});
+    } catch {
+      // Visual feedback is always available.
+    }
+    setScannerOpen(true);
+  }
+
+  function confirmScan() {
+    const sound = scannerSound.current;
+    if (sound?.state !== "running") return;
+    const tone = sound.createOscillator();
+    const volume = sound.createGain();
+    const end = sound.currentTime + 0.13;
+    tone.frequency.value = 880;
+    volume.gain.value = 0.12;
+    volume.gain.exponentialRampToValueAtTime(0.001, end);
+    tone.connect(volume).connect(sound.destination);
+    tone.start();
+    tone.stop(end);
+  }
+
   function clearSelected() {
     setSelected(new Set());
   }
@@ -97,6 +134,12 @@ export function CatalogView({ api, user, readOnly = false }: CatalogViewProps) {
   function resetFilters() {
     cursor.reset();
     clearSelected();
+  }
+
+  function search(value: string) {
+    setQuery(value);
+    setScannedCode("");
+    resetFilters();
   }
 
   function refresh() {
@@ -236,16 +279,26 @@ export function CatalogView({ api, user, readOnly = false }: CatalogViewProps) {
           <TextField
             label="Buscar por nombre o código"
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              resetFilters();
-            }}
+            onChange={(event) => search(event.target.value)}
             slotProps={{
               htmlInput: { maxLength: 120 },
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
                     <SearchRounded fontSize="small" />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      edge="end"
+                      aria-label="Escanear código"
+                      aria-haspopup="dialog"
+                      aria-expanded={scannerOpen}
+                      onClick={openScanner}
+                    >
+                      <QrCodeScannerRounded />
+                    </IconButton>
                   </InputAdornment>
                 ),
               },
@@ -314,6 +367,20 @@ export function CatalogView({ api, user, readOnly = false }: CatalogViewProps) {
             </FormControl>
           </div>
         </div>
+        {scannedCode && (
+          <Alert
+            role="status"
+            severity={catalog && matches === 0 ? "warning" : "info"}
+            sx={{ mx: 2, mb: 1 }}
+          >
+            Código leído: {scannedCode}.
+            {catalog &&
+              matches === 0 &&
+              (categories.length || stock.length
+                ? " No hay coincidencias con los filtros activos."
+                : " No hay coincidencias. Comprueba que esté registrado como SKU.")}
+          </Alert>
+        )}
         {loading && <LinearProgress aria-label="Cargando productos" />}
         {error && (
           <Alert
@@ -362,7 +429,7 @@ export function CatalogView({ api, user, readOnly = false }: CatalogViewProps) {
             onDelete={confirmDelete}
           />
         )}
-        {catalog && !products.length && (
+        {catalog && !products.length && !(scannedCode && matches === 0) && (
           <div className="empty-state">
             <Inventory2Outlined />
             <Typography>
@@ -382,6 +449,18 @@ export function CatalogView({ api, user, readOnly = false }: CatalogViewProps) {
           onNavigate={clearSelected}
         />
       </section>
+      {scannerOpen && (
+        <ProductScannerDialog
+          api={api}
+          onDetected={confirmScan}
+          onClose={() => setScannerOpen(false)}
+          onRead={(sku) => {
+            search(sku);
+            setScannedCode(sku);
+            setScannerOpen(false);
+          }}
+        />
+      )}
       {filtersOpen && (
         <ProductFiltersDialog
           api={api}

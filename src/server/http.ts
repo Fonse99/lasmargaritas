@@ -77,8 +77,10 @@ export async function jsonBody(request: NextRequest): Promise<unknown> {
 }
 
 export function requireOrigin(request: NextRequest) {
+  const received = request.headers.get("origin");
   const origin = process.env.APP_ORIGIN;
-  if (!origin || request.headers.get("origin") !== origin) {
+  const lanOrigin = process.env.APP_LAN_ORIGIN;
+  if (!origin || !received || (received !== origin && received !== lanOrigin)) {
     throw new AppError(
       403,
       "invalid_origin",
