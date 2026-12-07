@@ -23,12 +23,14 @@ async function api(path, options = {}) {
     method = "GET",
     body,
     file,
+    fileName,
     session,
     key,
     requestOrigin = origin,
   } = options;
   const headers = { Origin: requestOrigin };
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (fileName) headers["X-Import-Filename"] = encodeURIComponent(fileName);
   if (session) headers.Cookie = session;
   if (key) headers["Idempotency-Key"] = key;
   const response = await fetch(`${origin}/api/v1${path}`, {
@@ -203,7 +205,13 @@ test("API de catálogo, PostgreSQL, autorización, idempotencia, Excel y bitáco
   const fixture = await readFile(
     new URL("./fixtures/import-products.xlsx", import.meta.url),
   );
-  const file = { method: "POST", session, file: fixture, key: randomUUID() };
+  const file = {
+    method: "POST",
+    session,
+    file: fixture,
+    fileName: "Catálogo diciembre.xlsx",
+    key: randomUUID(),
+  };
   const conflictFixture = await api("/products", {
     method: "POST",
     session,
@@ -215,6 +223,7 @@ test("API de catálogo, PostgreSQL, autorización, idempotencia, Excel y bitáco
     ...file,
     key: randomUUID(),
     file: template,
+    fileName: undefined,
   });
   assert.equal(empty.status, 202);
   assert.equal(empty.body.total, 0);
@@ -239,7 +248,14 @@ test("API de catálogo, PostgreSQL, autorización, idempotencia, Excel y bitáco
   assert.ok(attempts.every(({ status }) => status === 200));
   assert.equal(Math.max(...attempts.map(({ body }) => body.processed)), 20);
   assert.equal((await process(0)).body.processed, 20);
-  const finished = await process(20);
+  const partialAudit = await api("/audit?limit=50", { session });
+  assert.deepEqual(
+    partialAudit.body.entries
+      .filter((entry) => entry.action === "IMPORT")
+      .map((entry) => entry.entityId),
+    [empty.body.id],
+  );
+  const [finished, concurrent] = await Promise.all([process(20), process(20)]);
   assert.equal(finished.status, 200);
   assert.deepEqual(finished.body, {
     id: started.body.id,
@@ -248,6 +264,8 @@ test("API de catálogo, PostgreSQL, autorización, idempotencia, Excel y bitáco
     imported: 5,
     failed: 16,
   });
+  assert.equal(concurrent.status, 200);
+  assert.deepEqual(concurrent.body, finished.body);
   assert.deepEqual((await api(jobPath, { session })).body, finished.body);
   assert.deepEqual((await process(20)).body, finished.body);
 
@@ -301,9 +319,32 @@ test("API de catálogo, PostgreSQL, autorización, idempotencia, Excel y bitáco
     history.every((entry) => !Number.isNaN(Date.parse(entry.occurredAt))),
   );
   assert.ok(!JSON.stringify(audit.body).includes(staffPassword));
-  assert.equal(
-    audit.body.entries.filter((entry) => entry.action === "IMPORT").length,
-    5,
+  assert.deepEqual(
+    audit.body.entries
+      .filter((entry) => entry.action === "IMPORT")
+      .map(({ actor, entity, entityId, before, after }) => ({
+        actor,
+        entity,
+        entityId,
+        before,
+        after,
+      })),
+    [
+      {
+        actor: login.body.user.username,
+        entity: "product_import",
+        entityId: started.body.id,
+        before: null,
+        after: { fileName: file.fileName, total: 21, imported: 5, failed: 16 },
+      },
+      {
+        actor: login.body.user.username,
+        entity: "product_import",
+        entityId: empty.body.id,
+        before: null,
+        after: { fileName: null, total: 0, imported: 0, failed: 0 },
+      },
+    ],
   );
   assert.equal(
     (await api("/session/logout", { method: "POST", session: staffSession }))

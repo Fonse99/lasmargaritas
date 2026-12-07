@@ -84,21 +84,21 @@ function Snapshot({ data }: Readonly<{ data: AuditEntry["before"] }>) {
 }
 
 function ImportAudit({ entry }: Readonly<{ entry: AuditEntry }>) {
-  const result = entry.after;
-  const fileName =
-    typeof result?.fileName === "string" ? result.fileName : null;
+  const { fileName, imported, failed, historical } = entry.after ?? {};
   return (
     <article className="audit-item audit-import">
-      <strong>{fileName ?? "Importación de Excel"}</strong>
+      <strong>
+        {typeof fileName === "string" ? fileName : "Importación de Excel"}
+      </strong>
       <span className="audit-import-meta">
         {entry.actor} ·{" "}
-        {result?.historical === true
+        {historical === true
           ? "Fecha original no disponible"
           : dateFormat.format(new Date(entry.occurredAt))}
       </span>
       <p>
-        {display(result?.imported)} exitosos · {display(result?.failed)}{" "}
-        fallidos
+        {display(imported)} {imported === 1 ? "exitoso" : "exitosos"} ·{" "}
+        {display(failed)} {failed === 1 ? "fallido" : "fallidos"}
       </p>
     </article>
   );
