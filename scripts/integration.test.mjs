@@ -197,6 +197,9 @@ test("API de catálogo, PostgreSQL, autorización, idempotencia, Excel y bitáco
   const template = await readFile(
     new URL("../public/plantilla-productos.xlsx", import.meta.url),
   );
+  const download = await fetch(`${origin}/plantilla-productos.xlsx`);
+  assert.equal(download.status, 200);
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()), template);
   const fixture = await readFile(
     new URL("./fixtures/import-products.xlsx", import.meta.url),
   );

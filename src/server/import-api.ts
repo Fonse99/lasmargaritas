@@ -3,7 +3,10 @@ import { z } from "zod";
 import { AppError } from "@/shared/errors";
 import { maxExcelBytes } from "@/shared/import-rows";
 import type { User } from "@/shared/models";
-import { maxImportRecords } from "@/shared/product-import";
+import {
+  importFileNameHeader,
+  maxImportRecords,
+} from "@/shared/product-import";
 import { pageQuerySchema } from "@/shared/schemas";
 import { readWorkbook } from "@/server/excel";
 import {
@@ -25,6 +28,18 @@ import {
 const processSchema = z.object({
   processed: z.number().int().min(0).max(maxImportRecords),
 });
+const fileNameSchema = z.string().trim().min(1).max(255);
+
+function importFileName(request: NextRequest) {
+  const encoded = request.headers.get(importFileNameHeader);
+  if (!encoded) return null;
+  try {
+    const name = decodeURIComponent(encoded).split(/[/\\]/).at(-1);
+    return fileNameSchema.safeParse(name).data ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export async function importApi(
   request: NextRequest,
@@ -35,11 +50,12 @@ export async function importApi(
     const key = requestKey(request);
     const bytes = await bodyBytes(request, maxExcelBytes);
     const records = await readWorkbook(bytes);
+    const fileName = importFileName(request);
     const result = await mutate(
       { actor, key, fingerprint: fingerprint(request, bytes) },
       async (client) => ({
         status: 202,
-        data: await startImport(client, actor, records),
+        data: await startImport(client, actor, records, fileName),
       }),
     );
     return reply(result.data, result.status);

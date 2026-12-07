@@ -118,21 +118,19 @@ function saved(row: Product | undefined) {
   return row;
 }
 
-type CreateOptions = Readonly<{ action?: "IMPORT"; reservationId?: string }>;
-
-export async function createProduct(
+export async function insertProduct(
   client: PoolClient,
-  actor: User,
+  actorId: string,
   input: ProductInput,
-  options: CreateOptions = {},
+  reservationId?: string,
 ) {
   await lockOfflineCatalog(client);
-  if (options.reservationId) {
+  if (reservationId) {
     await claimReservedSku(client, {
       sku: input.sku,
       name: input.name,
-      actorId: actor.id,
-      reservationId: options.reservationId,
+      actorId,
+      reservationId,
     });
   } else {
     await registerManualSku(client, input.sku);
@@ -150,8 +148,18 @@ export async function createProduct(
       "sku_exists",
       `Ya existe un producto con SKU ${input.sku}.`,
     );
+  return product;
+}
+
+export async function createProduct(
+  client: PoolClient,
+  actor: User,
+  input: ProductInput,
+  reservationId?: string,
+) {
+  const product = await insertProduct(client, actor.id, input, reservationId);
   await audit(client, actor, {
-    action: options.action ?? "CREATE",
+    action: "CREATE",
     entity: "product",
     entityId: product.id,
     before: null,

@@ -26,7 +26,6 @@ import { canDownloadCatalog } from "@/features/offline/offline-sync";
 import { SettingsView } from "@/features/settings/settings-view";
 import type { SettingsTab } from "@/features/settings/settings-view";
 import { request } from "@/shared/client";
-import type { Api } from "@/shared/client";
 import type { User } from "@/shared/models";
 import { SignIn } from "@/shared/sign-in";
 
@@ -47,7 +46,6 @@ function currentRoute() {
 function initialRoute() {
   return "";
 }
-type WorkspaceProps = Readonly<{ api?: Api; demo?: boolean }>;
 type NavigationProps = Readonly<{
   user: User;
   section: Section;
@@ -130,8 +128,8 @@ function Navigation({
   );
 }
 
-export function Workspace({ api = request, demo = false }: WorkspaceProps) {
-  const connection = useCatalogConnection(api);
+export function Workspace() {
+  const connection = useCatalogConnection(request);
   const { user, copy, error, activeApi } = connection;
   const route = useSyncExternalStore(
     subscribeToSection,
@@ -163,9 +161,8 @@ export function Workspace({ api = request, demo = false }: WorkspaceProps) {
       <>
         {user === null ? (
           <SignIn
-            api={api}
+            api={request}
             onLogin={connection.login}
-            demo={demo}
             {...(!installed && { onInstall: install })}
           />
         ) : (
@@ -219,7 +216,7 @@ export function Workspace({ api = request, demo = false }: WorkspaceProps) {
   return (
     <ProductImportProvider
       key={user.id}
-      api={api}
+      api={request}
       userId={user.id}
       enabled={!readOnly && (user.role === "admin" || user.permissions.write)}
     >
@@ -255,9 +252,6 @@ export function Workspace({ api = request, demo = false }: WorkspaceProps) {
               <ChevronRightRounded sx={{ fontSize: 16 }} />
               <strong>{sectionNames[section]}</strong>
             </div>
-            {demo && (
-              <span className="demo-label">Demo · Datos de ejemplo</span>
-            )}
           </header>
           <main className="workspace-content">
             {copy && (
@@ -312,7 +306,7 @@ export function Workspace({ api = request, demo = false }: WorkspaceProps) {
             {hasOfflineSettings && (
               <OfflineSettings
                 key={user.id}
-                api={api}
+                api={request}
                 userId={user.id}
                 visible={section === "settings" && tab === "offline"}
                 {...(copy && { localCopy: copy })}

@@ -15,11 +15,10 @@ import type { User } from "@/shared/models";
 type SignInProps = Readonly<{
   api: Api;
   onLogin: (user: User) => void;
-  demo: boolean;
   onInstall?: () => void;
 }>;
 
-export function SignIn({ api, onLogin, demo, onInstall }: SignInProps) {
+export function SignIn({ api, onLogin, onInstall }: SignInProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -100,25 +99,6 @@ export function SignIn({ api, onLogin, demo, onInstall }: SignInProps) {
           <Button className="login-install" onClick={onInstall}>
             Instalar aplicación
           </Button>
-        )}
-        {demo && (
-          <div className="demo-options">
-            <Typography variant="body2" color="text.secondary">
-              Demo con datos de ejemplo
-            </Typography>
-            <Button
-              disabled={busy}
-              onClick={() => void authenticate("admin", "demo")}
-            >
-              Entrar como administrador
-            </Button>
-            <Button
-              disabled={busy}
-              onClick={() => void authenticate("consulta", "demo")}
-            >
-              Probar solo lectura
-            </Button>
-          </div>
         )}
       </section>
     </main>

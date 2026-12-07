@@ -155,7 +155,7 @@ export async function catalogApi(
           client,
           actor,
           input,
-          reservationId ? { reservationId } : {},
+          reservationId,
         );
         return { status: 201, data: product };
       },

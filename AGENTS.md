@@ -8,7 +8,6 @@
 - Use versioned additive SQL migrations. Never edit an applied migration. Keep SQL parameterized, transactions short, and the connection pool bounded. Preserve decimal price precision and the distinction between zero stock and untracked stock.
 - Authorize every protected route on the server. Store session token hashes in PostgreSQL, set HttpOnly cookies, and check the origin of browser mutations. Keep credentials and real environment files out of Git and logs.
 - Preserve transactional audit history, per-actor idempotency keys, unique active SKUs, and optimistic record versions. Keep password hashes and secrets out of API responses and audit snapshots.
-- Treat the browser-only demo as synthetic data. Document any demo behavior that differs from production in the manual.
 
 ## Implementation and checks
 

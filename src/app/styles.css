@@ -114,19 +114,6 @@ body {
 .topbar .topbar-brand {
   display: none;
 }
-.demo-label {
-  margin-left: auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
-  font-weight: 700;
-  color: #385039;
-  background: #edf3e5;
-  border-radius: 20px;
-  padding: 6px 10px;
-  white-space: nowrap;
-}
 .workspace-content {
   padding: 28px 32px 14px;
   width: 100%;
@@ -409,10 +396,17 @@ body {
 .audit-item summary {
   cursor: pointer;
 }
-.audit-item summary span {
+.audit-item summary span,
+.audit-import-meta {
   margin-left: 12px;
   color: var(--muted);
   font-size: 13px;
+}
+.audit-import {
+  overflow-wrap: anywhere;
+}
+.audit-import p {
+  margin: 4px 0 0;
 }
 .audit-snapshots {
   display: grid;
@@ -475,11 +469,6 @@ body {
   display: grid;
   gap: 16px;
   margin-top: 23px;
-}
-.demo-options {
-  margin-top: 23px;
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
 }
 .sr-only {
   position: absolute;
@@ -653,6 +642,10 @@ body {
   .audit-item summary span {
     display: block;
     margin: 4px 0 0 13px;
+  }
+  .audit-import-meta {
+    display: block;
+    margin: 4px 0 0;
   }
   .audit-snapshots {
     grid-template-columns: 1fr;

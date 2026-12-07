@@ -83,6 +83,27 @@ function Snapshot({ data }: Readonly<{ data: AuditEntry["before"] }>) {
   );
 }
 
+function ImportAudit({ entry }: Readonly<{ entry: AuditEntry }>) {
+  const result = entry.after;
+  const fileName =
+    typeof result?.fileName === "string" ? result.fileName : null;
+  return (
+    <article className="audit-item audit-import">
+      <strong>{fileName ?? "Importación de Excel"}</strong>
+      <span className="audit-import-meta">
+        {entry.actor} ·{" "}
+        {result?.historical === true
+          ? "Fecha original no disponible"
+          : dateFormat.format(new Date(entry.occurredAt))}
+      </span>
+      <p>
+        {display(result?.imported)} exitosos · {display(result?.failed)}{" "}
+        fallidos
+      </p>
+    </article>
+  );
+}
+
 export function AuditView({ api }: AuditViewProps) {
   const cursor = useCursor();
   const {
@@ -115,29 +136,33 @@ export function AuditView({ api }: AuditViewProps) {
       {result?.entries.length === 0 && (
         <div className="empty-state">Aún no se han registrado cambios.</div>
       )}
-      {result?.entries.map((entry) => (
-        <details className="audit-item" key={entry.id}>
-          <summary>
-            <strong>
-              {actionLabels[entry.action] ?? entry.action} ·{" "}
-              {entry.entity === "product" ? "Producto" : "Usuario"}
-            </strong>
-            <span>
-              {entry.actor} · {dateFormat.format(new Date(entry.occurredAt))}
-            </span>
-          </summary>
-          <div className="audit-snapshots">
-            <div>
-              <strong>Antes</strong>
-              <Snapshot data={entry.before} />
+      {result?.entries.map((entry) =>
+        entry.entity === "product_import" ? (
+          <ImportAudit key={entry.id} entry={entry} />
+        ) : (
+          <details className="audit-item" key={entry.id}>
+            <summary>
+              <strong>
+                {actionLabels[entry.action] ?? entry.action} ·{" "}
+                {entry.entity === "product" ? "Producto" : "Usuario"}
+              </strong>
+              <span>
+                {entry.actor} · {dateFormat.format(new Date(entry.occurredAt))}
+              </span>
+            </summary>
+            <div className="audit-snapshots">
+              <div>
+                <strong>Antes</strong>
+                <Snapshot data={entry.before} />
+              </div>
+              <div>
+                <strong>Después</strong>
+                <Snapshot data={entry.after} />
+              </div>
             </div>
-            <div>
-              <strong>Después</strong>
-              <Snapshot data={entry.after} />
-            </div>
-          </div>
-        </details>
-      ))}
+          </details>
+        ),
+      )}
       <Pager
         cursor={cursor}
         next={result?.nextCursor ?? null}
