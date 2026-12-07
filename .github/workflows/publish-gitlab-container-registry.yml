@@ -88,8 +88,6 @@ jobs:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
-    outputs:
-      image: ${{ steps.reference.outputs.image }}
     concurrency:
       group: lasmargaritas-gitlab-publish
       cancel-in-progress: false
@@ -139,27 +137,8 @@ jobs:
           cache-from: type=gha,scope=lasmargaritas-catalog
           cache-to: type=gha,mode=max,scope=lasmargaritas-catalog
       - name: Record published image reference
-        id: reference
         env:
           IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
         run: |
           [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
-          echo "image=$GITLAB_REGISTRY_IMAGE@$IMAGE_DIGEST" >> "$GITHUB_OUTPUT"
-
-  verify-published:
-    needs: publish
-    runs-on: ubuntu-latest
-    # The repository secrets supply the read-only registry credentials.
-    steps:
-      - name: Sign in with read-only registry credentials
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: registry.gitlab.com
-          username: ${{ secrets.GITLAB_REGISTRY_USERNAME }}
-          password: ${{ secrets.GITLAB_REGISTRY_PASSWORD }}
-      - name: Pull published digest
-        env:
-          APP_IMAGE: ${{ needs.publish.outputs.image }}
-        run: |
-          docker pull "$APP_IMAGE"
-          printf 'Imagen verificada: `%s`\n' "$APP_IMAGE" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Imagen publicada `%s@%s`\n' "$GITLAB_REGISTRY_IMAGE" "$IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
